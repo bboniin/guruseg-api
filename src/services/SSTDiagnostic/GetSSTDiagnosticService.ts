@@ -13,7 +13,13 @@ class GetSSTDiagnosticService {
 
     const filter: any = { id };
     if (userId) {
-      filter.user_id = userId;
+      const [isAdmin, isCollaborator] = await Promise.all([
+        prismaClient.admin.findFirst({ where: { id: userId }, select: { id: true } }),
+        prismaClient.collaborator.findFirst({ where: { id: userId }, select: { id: true } }),
+      ]);
+      if (!isAdmin && !isCollaborator) {
+        filter.user_id = userId;
+      }
     }
 
     const item = await prismaClient.sSTDiagnostic.findFirst({

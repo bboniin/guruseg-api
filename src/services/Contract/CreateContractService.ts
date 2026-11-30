@@ -35,7 +35,8 @@ class CreateContractService {
 
         let newContract = {
             user_id: userId,
-            name, company, contact, consultant, phone_number, banking, lead_id: lead_id || null, is_crm
+            name, company, contact, consultant, phone_number, banking, lead_id: lead_id || null, is_crm,
+            status: "aguardando"
         }
 
         if (risk && lifes && life_value && initial_value) {

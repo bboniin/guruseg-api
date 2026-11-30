@@ -17,6 +17,7 @@ class EditPreliminaryCompanyController {
       contato_responsavel,
       observation,
       status,
+      company_id: linked_company_id,
       functions,
       deleteFunctions,
     } = req.body;
@@ -36,6 +37,7 @@ class EditPreliminaryCompanyController {
       contato_responsavel,
       observation,
       status,
+      linked_company_id,
       functions,
       deleteFunctions,
     });

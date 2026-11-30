@@ -11,7 +11,7 @@ interface LeadRequest {
   cnpj: string;
   necessity: string;
   location: string;
-  associate_id: string;
+  associate_id?: string | null;
 }
 
 class CreateLeadMasterService {
@@ -44,32 +44,48 @@ class CreateLeadMasterService {
       }
     }
 
-    let user_id = "";
+    const normalizedAssociateId = associate_id
+      ? String(associate_id).trim() || null
+      : null;
 
-    if (associate_id) {
+    let user_id = "";
+    let linkedUserName = "";
+
+    if (normalizedAssociateId) {
       const associate = await prismaClient.associate.findUnique({
         where: {
-          id: associate_id,
+          id: normalizedAssociateId,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
         },
       });
 
-      user_id = associate.user_id;
+      if (associate?.user_id) {
+        user_id = associate.user_id;
+        linkedUserName = associate.user?.name || "";
+      }
     }
 
     const lead = await prismaClient.leadMaster.create({
       data: {
         name: name,
-        email: email,
-        phone_number: phone_number,
-        observation: observation,
-        employees: employees,
-        necessity: necessity,
-        cnpj: cnpj,
+        email: email || null,
+        phone_number: phone_number || null,
+        observation: observation || null,
+        employees: employees || null,
+        necessity: necessity || null,
+        cnpj: cnpj || null,
         value: value || 0,
         price: price || 0,
-        location: location,
-        tag: associate_id ? "Associado" : "Cadastrado",
-        associate_id: associate_id,
+        location: location || null,
+        tag: normalizedAssociateId ? "Associado" : "Cadastrado",
+        associate_id: normalizedAssociateId,
       },
     });
 
@@ -77,23 +93,27 @@ class CreateLeadMasterService {
       await prismaClient.lead.create({
         data: {
           name: name,
-          email: email,
-          phone_number: phone_number,
-          observation: observation,
-          employees: employees,
-          necessity: necessity,
-          cnpj: cnpj,
+          email: email || null,
+          phone_number: phone_number || null,
+          observation: observation || null,
+          employees: employees || null,
+          necessity: necessity || null,
+          cnpj: cnpj || null,
           value: value || 0,
           price: price || 0,
-          location: location,
-          tag: associate_id ? "Associado" : "Cadastrado",
+          location: location || null,
+          tag: normalizedAssociateId ? "Associado" : "Cadastrado",
           lead_id: lead.id,
           user_id: user_id,
         },
       });
     }
 
-    return lead;
+    return {
+      ...lead,
+      linked_user_id: user_id || null,
+      linked_user_name: linkedUserName || null,
+    };
   }
 }
 

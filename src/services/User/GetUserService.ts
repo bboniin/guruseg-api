@@ -3,10 +3,79 @@ import S3Storage from "../../utils/S3Storage";
 
 interface UserRequest {
   userId: string;
+  isSubUser?: boolean;
+  subUserId?: string;
 }
 
 class GetUserService {
-  async execute({ userId }: UserRequest) {
+  async execute({ userId, isSubUser, subUserId }: UserRequest) {
+    const s3Storage = new S3Storage();
+
+    if (isSubUser && subUserId) {
+      const subUser = await prismaClient.subUser.findFirst({
+        where: {
+          id: subUserId,
+          visible: true,
+        },
+        include: {
+          masterUser: true,
+        },
+      });
+
+      if (!subUser || !subUser.active || !subUser.masterUser?.visible) {
+        throw new Error("Usuário não encontrado ou inativo");
+      }
+
+      const master = subUser.masterUser;
+      const photo_url = subUser.photo
+        ? await s3Storage.getTemporaryUrl(subUser.photo, 245)
+        : "";
+
+      return {
+        id: subUser.id,
+        sub_user_id: subUser.id,
+        master_user_id: master.id,
+        master_user_name: master.name,
+        is_sub_user: true,
+        name: subUser.name,
+        email: subUser.email,
+        type: "cliente",
+        photo: subUser.photo,
+        photo_url: photo_url,
+        phone_number: subUser.phone_number,
+        category: master.category,
+        costumer_id: master.costumer_id,
+        balance: master.balance,
+        balance_leads: master.balance_leads,
+        active: subUser.active,
+        sst_prospect_enabled: master.sst_prospect_enabled,
+        sst_prospect: master.sst_prospect_enabled,
+        view_orders_enabled: subUser.view_orders_enabled,
+        create_order_enabled: subUser.create_order_enabled,
+        financial_enabled: subUser.financial_enabled,
+        leads_enabled: Boolean(master.leads_enabled && subUser.leads_enabled),
+        crm_enabled: Boolean(master.leads_enabled && subUser.crm_enabled),
+        contracts_enabled: Boolean(
+          master.leads_enabled && subUser.contracts_enabled,
+        ),
+        marketing_enabled: Boolean(
+          master.marketing_enabled && subUser.marketing_enabled,
+        ),
+        enterprises_enabled: subUser.enterprises_enabled,
+        esocial_enabled: subUser.esocial_enabled,
+        diagnostics_enabled: subUser.diagnostics_enabled,
+        forms_enabled: subUser.forms_enabled,
+        reminders_enabled: subUser.reminders_enabled,
+        tickets_enabled: subUser.tickets_enabled,
+        courses_enabled: Boolean(
+          master.courses_enabled && subUser.courses_enabled,
+        ),
+        credentials_enabled: Boolean(
+          master.credentials_enabled && subUser.credentials_enabled,
+        ),
+      };
+    }
+
     const user = await prismaClient.user.findFirst({
       where: {
         id: userId,
@@ -45,8 +114,6 @@ class GetUserService {
       throw new Error("Usuário não encontrado");
     }
 
-    const s3Storage = new S3Storage();
-
     if (user) {
       const photo_url = user.photo
         ? await s3Storage.getTemporaryUrl(user.photo, 245)
@@ -65,6 +132,8 @@ class GetUserService {
         credentials_enabled: user.credentials_enabled,
         sst_prospect_enabled: user.sst_prospect_enabled,
         sst_prospect: user.sst_prospect_enabled,
+        max_sub_users: user.max_sub_users,
+        is_sub_user: false,
         costumer_id: user.costumer_id,
         category: user.category,
         phone_number: user.phone_number,

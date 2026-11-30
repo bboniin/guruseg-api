@@ -8,6 +8,7 @@ interface OrderRequest {
   userId: string;
   name: string;
   company_id: string;
+  renewal_form_id?: string | null;
   enterprise_id: string;
   sector: string;
   code: string;
@@ -27,6 +28,7 @@ class CreateOrderService {
     items,
     sector,
     company_id,
+    renewal_form_id,
     collaborators,
     code,
     reminder,
@@ -55,6 +57,35 @@ class CreateOrderService {
 
     if (!user) {
       throw new Error("Franqueado não encontrado");
+    }
+
+    let validRenewalForm: any = null;
+    if (type == "renovacao") {
+      if (!renewal_form_id) {
+        throw new Error(
+          "Para OS de renovação, é obrigatório vincular um Formulário de Renovação.",
+        );
+      }
+
+      validRenewalForm = await prismaClient.renewalForm.findUnique({
+        where: { id: renewal_form_id },
+      });
+
+      if (!validRenewalForm) {
+        throw new Error("Formulário de renovação não encontrado.");
+      }
+
+      if (validRenewalForm.order_id) {
+        throw new Error(
+          `Este formulário de renovação já foi utilizado na OS #${validRenewalForm.order_id} e não pode mais ser usado.`,
+        );
+      }
+
+      if (validRenewalForm.has_new_sector && !company_id) {
+        throw new Error(
+          "O formulário de renovação indica Novo Setor. É obrigatório vincular também o Formulário de Levantamento na OS.",
+        );
+      }
     }
 
     const final_delivery_time =
@@ -131,6 +162,8 @@ class CreateOrderService {
         month: format(new Date(), "yyyy-MM"),
         name: name,
         company_id: company_id,
+        renewal_form_id:
+          type == "renovacao" && renewal_form_id ? renewal_form_id : "",
         enterprise_id: enterprise_id,
         sector: sector,
         urgent: final_urgent,
@@ -191,6 +224,17 @@ class CreateOrderService {
       await prismaClient.company.update({
         where: {
           id: company_id,
+        },
+        data: {
+          order_id: order.id,
+        },
+      });
+    }
+
+    if (type == "renovacao" && validRenewalForm?.id) {
+      await prismaClient.renewalForm.update({
+        where: {
+          id: validRenewalForm.id,
         },
         data: {
           order_id: order.id,

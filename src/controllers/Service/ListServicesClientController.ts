@@ -1,19 +1,20 @@
-import { Request, Response } from 'express';
-import { ListServicesClientService } from '../../services/Service/ListServicesClientService';
+import { Request, Response } from "express";
+import { ListServicesClientService } from "../../services/Service/ListServicesClientService";
 
 class ListServicesClientController {
-    async handle(req: Request, res: Response) {
+  async handle(req: Request, res: Response) {
+    const userId = req.userId;
+    const { sector } = req.query;
 
-        let userId = req.userId
+    const listServicesClientService = new ListServicesClientService();
 
-        const listServicesClientService = new ListServicesClientService
+    const services = await listServicesClientService.execute({
+      userId,
+      sector: sector ? String(sector) : "",
+    });
 
-        const services = await listServicesClientService.execute({
-            userId
-        })
-
-        return res.json(services)
-    }
+    return res.json(services);
+  }
 }
 
-export { ListServicesClientController }
+export { ListServicesClientController };

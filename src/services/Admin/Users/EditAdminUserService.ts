@@ -25,6 +25,7 @@ interface UserRequest {
   marketing_enabled: boolean;
   credentials_enabled: boolean;
   sst_prospect_enabled: boolean;
+  max_sub_users?: number;
   value_pcmso: number;
   value_ltcat_atr: number;
   value_ltcat_medico: number;
@@ -57,6 +58,7 @@ class EditAdminUserService {
     marketing_enabled,
     credentials_enabled,
     sst_prospect_enabled,
+    max_sub_users,
     value_pcmso,
     value_ltcat_atr,
     value_ltcat_medico,
@@ -109,6 +111,9 @@ class EditAdminUserService {
       marketing_enabled: marketing_enabled,
       credentials_enabled: credentials_enabled,
       sst_prospect_enabled: sst_prospect_enabled,
+      ...(max_sub_users !== undefined
+        ? { max_sub_users: Math.max(0, Number(max_sub_users) || 0) }
+        : {}),
       value_pcmso: value_pcmso,
       value_ltcat_atr: value_ltcat_atr,
       value_ltcat_medico: value_ltcat_medico,

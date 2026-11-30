@@ -73,14 +73,14 @@ class ListAdminAssociateLeadsService {
     const s3Storage = new S3Storage();
     const leadsResponse = await Promise.all(
       leads.map(async (lead) => {
-        if (lead.leads?.[0]?.user.photo) {
+        if (lead.leads?.[0]?.user?.photo) {
           lead.leads[0].user["photo_url"] = await s3Storage.getTemporaryUrl(
             lead.leads[0].user.photo,
             245,
           );
         }
 
-        return leadsResponse;
+        return lead;
       }),
     );
     return { leads: leadsResponse, total };

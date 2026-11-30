@@ -4,12 +4,15 @@ import authConfig from "./../utils/auth";
 
 interface Payload {
   sub: string;
+  isSubUser?: boolean;
+  subUserId?: string;
+  masterUserId?: string;
 }
 
 export function isAuthenticated(
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
   const authToken = req.headers.authorization;
 
@@ -20,9 +23,15 @@ export function isAuthenticated(
   const [, token] = authToken.split(" ");
 
   try {
-    const { sub } = verify(token, authConfig.jwt.secret) as Payload;
+    const decoded = verify(token, authConfig.jwt.secret) as Payload;
 
-    req.userId = sub;
+    req.isSubUser = Boolean(decoded.isSubUser);
+    req.subUserId = decoded.subUserId;
+    req.masterUserId = decoded.masterUserId;
+    req.userId =
+      decoded.isSubUser && decoded.masterUserId
+        ? decoded.masterUserId
+        : decoded.sub;
 
     return next();
   } catch (error) {

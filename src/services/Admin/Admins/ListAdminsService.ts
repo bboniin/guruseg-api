@@ -47,19 +47,19 @@ class ListAdminsService {
 
     const s3Storage = new S3Storage();
     const adminsResponse = await Promise.all(
-      admins.map(async (banner) => {
-        if (banner.photo) {
-          banner["photo_url"] = await s3Storage.getTemporaryUrl(
-            banner.photo,
+      admins.map(async (adminItem) => {
+        if (adminItem.photo) {
+          adminItem["photo_url"] = await s3Storage.getTemporaryUrl(
+            adminItem.photo,
             245,
           );
         }
 
-        return adminsResponse;
+        return adminItem;
       }),
     );
 
-    return { admins: admins, adminsTotal };
+    return { admins: adminsResponse, adminsTotal };
   }
 }
 

@@ -26,6 +26,12 @@ class ConvertPreliminaryToSurveyService {
       throw new Error("Formulário preliminar não encontrado.");
     }
 
+    if (preliminary.company_id) {
+      throw new Error(
+        "Já existe um formulário de levantamento gerado a partir deste preliminar.",
+      );
+    }
+
     if (!preliminary.functions || preliminary.functions.length === 0) {
       throw new Error(
         "O formulário preliminar não possui nenhuma função cadastrada para gerar o levantamento."
@@ -202,11 +208,12 @@ class ConvertPreliminaryToSurveyService {
       }
     }
 
-    // 6. Atualizar status do formulário preliminar para 'confirmado'
+    // 6. Atualizar status e vincular o ID do formulário de levantamento gerado
     await prismaClient.preliminaryCompany.update({
       where: { id: preliminary_id },
       data: {
         status: "confirmado",
+        company_id: company.id,
       },
     });
 

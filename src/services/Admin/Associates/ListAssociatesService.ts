@@ -17,11 +17,31 @@ class ListAssociatesService {
         where: {
           visible: true,
         },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
         orderBy: {
           create_at: "asc",
         },
       });
-      return { associates };
+      const s3Storage = new S3Storage();
+      const associatesResponse = await Promise.all(
+        associates.map(async (associate: any) => {
+          if (associate.photo) {
+            associate["photo_url"] = await s3Storage.getTemporaryUrl(
+              associate.photo,
+              245,
+            );
+          }
+          return associate;
+        }),
+      );
+      return { associates: associatesResponse };
     }
     if (filter) {
       filterSearch["name"] = {

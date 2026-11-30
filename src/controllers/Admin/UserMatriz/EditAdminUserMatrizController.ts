@@ -23,6 +23,7 @@ class EditAdminUserMatrizController {
       credentials_enabled,
       sst_prospect_enabled,
       sst_prospect,
+      max_sub_users,
       value_pcmso,
       value_ltcat_atr,
       value_ltcat_medico,
@@ -71,6 +72,10 @@ class EditAdminUserMatrizController {
         sst_prospect_enabled === true ||
         sst_prospect == "true" ||
         sst_prospect === true,
+      max_sub_users:
+        max_sub_users !== undefined
+          ? Math.max(0, parseInt(String(max_sub_users), 10) || 0)
+          : undefined,
       value_pcmso: Number(value_pcmso) || 0,
       value_ltcat_atr: Number(value_ltcat_atr) || 0,
       value_ltcat_medico: Number(value_ltcat_medico) || 0,

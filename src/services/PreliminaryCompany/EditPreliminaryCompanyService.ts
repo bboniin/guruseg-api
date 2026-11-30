@@ -25,6 +25,7 @@ interface EditRequest {
   contato_responsavel?: string;
   observation?: string;
   status?: string;
+  linked_company_id?: string;
   functions?: FunctionItem[];
   deleteFunctions?: string[];
 }
@@ -44,6 +45,7 @@ class EditPreliminaryCompanyService {
     contato_responsavel,
     observation,
     status,
+    linked_company_id,
     functions,
     deleteFunctions,
   }: EditRequest) {
@@ -130,6 +132,10 @@ class EditPreliminaryCompanyService {
         contato_responsavel: contato_responsavel !== undefined ? contato_responsavel : companyGet.contato_responsavel,
         observation: observation !== undefined ? observation : companyGet.observation,
         status: status !== undefined ? status : companyGet.status,
+        company_id:
+          linked_company_id !== undefined
+            ? linked_company_id
+            : companyGet.company_id,
       },
       include: {
         functions: {

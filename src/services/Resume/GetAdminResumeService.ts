@@ -32,7 +32,7 @@ class GetAdminResumeService {
     responseData.push({
       value: ordersCount,
       type: "number",
-      name: "OS abertas nesse periodo",
+      name: "OS abertas nesse período",
     });
 
     const usersTotal = await prismaClient.user.count({
@@ -70,19 +70,62 @@ class GetAdminResumeService {
       name: "A receber de pagamentos",
     });
 
-    const paymentsConfirm = await prismaClient.payment.findMany({
-      where: { ...filterDate, status: "confirmado" },
+    const depositsPaid = await prismaClient.payment.findMany({
+      where: {
+        ...filterDate,
+        status: "confirmado",
+        type: "DEPOSIT",
+        asaas_id: { not: null },
+      },
     });
 
-    const paymentsConfirmValue = paymentsConfirm.reduce(
-      (sum, payment) => sum + payment.value,
+    const depositsPaidValue = depositsPaid.reduce(
+      (sum, payment) => sum + (payment.value || 0),
       0,
     );
 
     responseData.push({
-      value: paymentsConfirmValue,
+      value: depositsPaidValue,
       type: "currency",
-      name: "Pagamentos confirmados",
+      name: "Saldo depositado nesse período",
+    });
+
+    const depositsSent = await prismaClient.deposit.findMany({
+      where: {
+        ...filterDate,
+        status: "confirmado",
+        name: "Envio de Saldo",
+      },
+    });
+
+    const depositsSentValue = depositsSent.reduce(
+      (sum, deposit) => sum + (deposit.value || 0) + (deposit.bonus || 0),
+      0,
+    );
+
+    responseData.push({
+      value: depositsSentValue,
+      type: "currency",
+      name: "Saldo enviado nesse período",
+    });
+
+    const balanceUsedPayments = await prismaClient.payment.findMany({
+      where: {
+        ...filterDate,
+        status: "confirmado",
+        method: "SALDO",
+      },
+    });
+
+    const balanceUsedValue = balanceUsedPayments.reduce(
+      (sum, payment) => sum + (payment.value || 0),
+      0,
+    );
+
+    responseData.push({
+      value: balanceUsedValue,
+      type: "currency",
+      name: "Saldo utilizado nesse período",
     });
 
     const ordersOpenCount = await prismaClient.order.count({
@@ -97,7 +140,7 @@ class GetAdminResumeService {
     responseData.push({
       value: ordersOpenCount,
       type: "number",
-      name: "OS em aberto",
+      name: "OS em aberto nesse período",
     });
 
     const ordersFinish = await prismaClient.order.count({
@@ -121,16 +164,50 @@ class GetAdminResumeService {
     responseData.push({
       value: ordersFinish,
       type: "number",
-      name: "OS finalizadas nesse periodo",
+      name: "OS finalizadas nesse período",
     });
-    const leadsCount = await prismaClient.leadMaster.count({
-      where: filterDate,
-    });
+    const [leadsCount, leadsAssociatesCount, leadsOpenCount, leadsSentCount] =
+      await Promise.all([
+        prismaClient.leadMaster.count(),
+        prismaClient.leadMaster.count({
+          where: {
+            associate_id: {
+              not: null,
+            },
+          },
+        }),
+        prismaClient.leadMaster.count({
+          where: {
+            leads: {
+              none: {},
+            },
+          },
+        }),
+        prismaClient.lead.count(),
+      ]);
 
     responseData.push({
       value: leadsCount,
       type: "number",
-      name: "Leads por periodo",
+      name: "Total leads",
+    });
+
+    responseData.push({
+      value: leadsAssociatesCount,
+      type: "number",
+      name: "Leads de Associados",
+    });
+
+    responseData.push({
+      value: leadsOpenCount,
+      type: "number",
+      name: "Leads em aberto",
+    });
+
+    responseData.push({
+      value: leadsSentCount,
+      type: "number",
+      name: "Leads enviados",
     });
 
     return responseData;

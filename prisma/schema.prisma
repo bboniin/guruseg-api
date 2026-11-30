@@ -40,6 +40,7 @@ model User {
   marketing_enabled    Boolean   @default(true)
   credentials_enabled  Boolean   @default(true)
   sst_prospect_enabled Boolean   @default(false)
+  max_sub_users        Int       @default(0)
   value_pcmso          Float     @default(0)
   value_ltcat_atr      Float     @default(0)
   value_ltcat_medico   Float     @default(0)
@@ -63,6 +64,8 @@ model User {
   enterprises         Enterprise[]
   leadsMatriz         LeadMatriz[]
   sstDiagnostics      SSTDiagnostic[]
+  subUsers            SubUser[]
+  renewalForms        RenewalForm[]
 
   @@map("users")
 }
@@ -243,6 +246,7 @@ model Order {
   status_payment             String        @default("pendente")
   month                      String        @default("")
   company_id                 String?       @default("")
+  renewal_form_id            String?       @default("")
   collaborators              Int           @default(0)
   sector                     String        @default("Serviços de segurança do Trabalho")
   delivery_time              Int           @default(5)
@@ -893,6 +897,7 @@ model PreliminaryCompany {
   type                String    @default("CNPJ")
   status              String    @default("aguardando")
   collaborador_id     String?  
+  company_id          String?
   create_at           DateTime? @default(now())
   update_at           DateTime? @updatedAt
 
@@ -936,6 +941,90 @@ model SSTDiagnostic {
   update_at        DateTime? @updatedAt
 
   @@map("sst_diagnostics")
+}
+
+model SubUser {
+  id                    String    @id @default(uuid())
+  master_user_id        String
+  masterUser            User      @relation(fields: [master_user_id], references: [id], onDelete: Cascade)
+  name                  String
+  email                 String    @unique
+  phone_number          String    @default("")
+  password              String
+  photo                 String?
+  active                Boolean   @default(true)
+  visible               Boolean   @default(true)
+  view_orders_enabled   Boolean   @default(false)
+  create_order_enabled  Boolean   @default(false)
+  financial_enabled     Boolean   @default(false)
+  leads_enabled         Boolean   @default(false)
+  crm_enabled           Boolean   @default(false)
+  contracts_enabled     Boolean   @default(false)
+  marketing_enabled     Boolean   @default(false)
+  enterprises_enabled   Boolean   @default(false)
+  esocial_enabled       Boolean   @default(false)
+  diagnostics_enabled   Boolean   @default(false)
+  forms_enabled         Boolean   @default(false)
+  reminders_enabled     Boolean   @default(false)
+  tickets_enabled       Boolean   @default(false)
+  courses_enabled       Boolean   @default(false)
+  credentials_enabled   Boolean   @default(false)
+  create_at             DateTime? @default(now())
+  update_at             DateTime? @updatedAt
+
+  @@map("sub_users")
+}
+
+model RenewalForm {
+  id                             String    @id @default(uuid())
+  user_id                        String?
+  user                           User?     @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  order_id                       Int?
+  cnpj                           String
+  razao_social                   String
+  has_registration_changes       Boolean   @default(false)
+  razao_social_nova              String?   @default("")
+  endereco_novo                  String?   @default("")
+  cnae_novo                      String?   @default("")
+  telefone_novo                  String?   @default("")
+  email_novo                     String?   @default("")
+  responsavel_assinante_novo     String?   @default("")
+  has_staff_changes              Boolean   @default(false)
+  has_new_function               Boolean   @default(false)
+  new_functions                  String?   @default("[]")
+  has_new_sector                 Boolean   @default(false)
+  new_sectors_description        String?   @default("")
+  has_excluded_function          Boolean   @default(false)
+  excluded_functions_description String?   @default("")
+  has_excluded_sector            Boolean   @default(false)
+  excluded_sectors_description   String?   @default("")
+  current_staff                  String?   @default("[]")
+  total_collaborators            Int       @default(0)
+  total_male                     Int       @default(0)
+  total_female                   Int       @default(0)
+  observation                    String?   @default("")
+  create_at                      DateTime? @default(now())
+  update_at                      DateTime? @updatedAt
+
+  @@map("renewal_forms")
+}
+
+model ActivityLog {
+  id             String   @id @default(uuid())
+  actor_id       String
+  actor_name     String
+  actor_email    String?  @default("")
+  actor_type     String
+  master_user_id String?
+  action         String
+  module         String
+  description    String
+  method         String?  @default("")
+  path           String?  @default("")
+  entity_id      String?  @default("")
+  create_at      DateTime @default(now())
+
+  @@map("activity_logs")
 }
 
 enum CouponType {

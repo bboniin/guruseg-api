@@ -9,64 +9,86 @@ interface ListRequest {
 
 class ListPreliminaryCompaniesService {
   async execute({ userId, search, page = 0, status }: ListRequest) {
-    let filter: any = {};
+    const baseFilter: any = {};
 
     if (userId) {
-      filter["collaborador_id"] = userId;
+      baseFilter.collaborador_id = userId;
     }
 
     if (search) {
-      filter["razao_social"] = {
+      baseFilter.razao_social = {
         contains: search,
         mode: "insensitive",
       };
     }
 
-    if (status) {
-      filter["status"] = status;
+    const finishedCondition = {
+      OR: [
+        { status: "confirmado" },
+        {
+          AND: [{ company_id: { not: null } }, { company_id: { not: "" } }],
+        },
+      ],
+    };
+
+    const availableCondition = {
+      AND: [
+        { status: { not: "confirmado" } },
+        { OR: [{ company_id: null }, { company_id: "" }] },
+      ],
+    };
+
+    let filter: any = { ...baseFilter };
+
+    if (status === "disponivel") {
+      filter = { ...baseFilter, ...availableCondition };
+    } else if (status === "finalizado" || status === "confirmado") {
+      filter = { ...baseFilter, ...finishedCondition };
+    } else if (status) {
+      filter.status = status;
     }
 
-    const companies = await prismaClient.preliminaryCompany.findMany({
-      where: filter,
-      orderBy: {
-        update_at: "desc",
-      },
-      skip: page * 30,
-      take: 30,
-      include: {
-        functions: {
-          orderBy: {
-            create_at: "asc",
+    const [
+      companies,
+      totalCompanies,
+      totalCompaniesConfirmed,
+      totalCompaniesAvailable,
+    ] = await Promise.all([
+      prismaClient.preliminaryCompany.findMany({
+        where: filter,
+        orderBy: {
+          update_at: "desc",
+        },
+        skip: page * 30,
+        take: 30,
+        include: {
+          functions: {
+            orderBy: {
+              create_at: "asc",
+            },
           },
         },
-      },
-    });
-
-    const totalCompanies = await prismaClient.preliminaryCompany.count({
-      where: filter,
-    });
-
-    const totalCompaniesConfirmed = await prismaClient.preliminaryCompany.count({
-      where: { ...filter, status: "confirmado" },
-    });
-    const totalCompaniesExpired = await prismaClient.preliminaryCompany.count({
-      where: { ...filter, status: "expirado" },
-    });
-    const totalCompaniesPedding = await prismaClient.preliminaryCompany.count({
-      where: { ...filter, status: "aguardando" },
-    });
-    const totalCompaniesHandler = await prismaClient.preliminaryCompany.count({
-      where: { ...filter, status: "alteracao" },
-    });
+      }),
+      prismaClient.preliminaryCompany.count({
+        where: filter,
+      }),
+      prismaClient.preliminaryCompany.count({
+        where: { ...baseFilter, ...finishedCondition },
+      }),
+      prismaClient.preliminaryCompany.count({
+        where: { ...baseFilter, ...availableCondition },
+      }),
+    ]);
 
     return {
       companies,
       totalCompanies,
       infosTotalCompanies: {
         totalCompaniesConfirmed,
-        totalCompaniesExpired,
-        totalCompaniesPedding,
-        totalCompaniesHandler,
+        totalCompaniesFinished: totalCompaniesConfirmed,
+        totalCompaniesAvailable,
+        totalCompaniesExpired: totalCompaniesAvailable,
+        totalCompaniesPedding: totalCompaniesAvailable,
       },
     };
   }

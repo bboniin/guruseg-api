@@ -148,7 +148,7 @@ class EditAssociateService {
       const s3Storage = new S3Storage();
 
       if (associate["photo"]) {
-        await s3Storage.deleteFile(associate["photo"]);
+        await s3Storage.deleteFile(associate["photo"]).catch(() => {});
       }
 
       const upload = await s3Storage.saveFile(photo);

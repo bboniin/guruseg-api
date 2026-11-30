@@ -25,6 +25,7 @@ class CreateUserController {
       credentials_enabled,
       sst_prospect_enabled,
       sst_prospect,
+      max_sub_users,
       value_pcmso,
       value_ltcat_atr,
       value_ltcat_medico,
@@ -67,6 +68,7 @@ class CreateUserController {
         sst_prospect_enabled === true ||
         sst_prospect == "true" ||
         sst_prospect === true,
+      max_sub_users: Math.max(0, parseInt(String(max_sub_users || 0), 10) || 0),
       value_pcmso: Number(value_pcmso) || 0,
       value_ltcat_atr: Number(value_ltcat_atr) || 0,
       value_ltcat_medico: Number(value_ltcat_medico) || 0,

@@ -24,6 +24,8 @@ import { GetAssistentController } from "./controllers/IA/GetAssistentController"
 // User Controllers
 import { GetUserController } from "./controllers/User/GetUserController";
 import { EditUserController } from "./controllers/User/EditUserController";
+import { EditOwnAdminController } from "./controllers/User/EditOwnAdminController";
+import { EditOwnAttendantController } from "./controllers/User/EditOwnAttendantController";
 import { CreateUserController } from "./controllers/Admin/Users/CreateUserController";
 import { EditAdminUserController } from "./controllers/Admin/Users/EditAdminUserController";
 import { ListUsersController } from "./controllers/Admin/Users/ListUsersController";
@@ -126,6 +128,17 @@ import { CreateImageCompanyController } from "./controllers/Company/CreateImageC
 import { DeleteImageCompanyController } from "./controllers/Company/DeleteImageCompanyController";
 import { SggCompanyController } from "./controllers/Company/SggCompanyController";
 import { SggSectorController } from "./controllers/Company/SggSectorController";
+import { SggEmployeeController } from "./controllers/Company/SggEmployeeController";
+import { SggRisksController } from "./controllers/Company/SggRisksController";
+import { UnlinkSggCompanyController } from "./controllers/Company/UnlinkSggCompanyController";
+import { UnlinkSggSectorController } from "./controllers/Company/UnlinkSggSectorController";
+import { UnlinkSggEmployeeController } from "./controllers/Company/UnlinkSggEmployeeController";
+import { UnlinkSggRisksController } from "./controllers/Company/UnlinkSggRisksController";
+import { CreateCompanySectorController } from "./controllers/Company/CreateCompanySectorController";
+import { EditCompanySectorController } from "./controllers/Company/EditCompanySectorController";
+import { CreateCompanyRiskController } from "./controllers/Company/CreateCompanyRiskController";
+import { EditCompanyEmployeeController } from "./controllers/Company/EditCompanyEmployeeController";
+import { MoveCompanyEmployeeSectorController } from "./controllers/Company/MoveCompanyEmployeeSectorController";
 import { EditRiskCompanyController } from "./controllers/Company/EditRiskCompanyController";
 import { DeleteEmployeController } from "./controllers/Company/DeleteEmployeController";
 
@@ -204,6 +217,7 @@ import { SignatureContractController } from "./controllers/Contract/SignatureCon
 import { RefusalContractController } from "./controllers/Contract/RefusalContractController";
 import { NegotiationContractController } from "./controllers/Contract/NegotiationContractController";
 import { EndNegotiationContractController } from "./controllers/Contract/EndNegotiationContractController";
+import { ReactivateContractController } from "./controllers/Contract/ReactivateContractController";
 import { DeleteContractController } from "./controllers/Contract/DeleteCredentialController";
 
 // Reminder Controllers
@@ -304,6 +318,25 @@ import { CreateEnterpriseTecnicoController } from "./controllers/Enterprise/Crea
 import { DeleteEnterpriseTecnicoController } from "./controllers/Enterprise/DeleteEnterpriseTecnicoController";
 import { AddUrgentOrderController } from "./controllers/Order/AddUrgentOrderController";
 
+// Renewal Form Controllers
+import { CreateRenewalFormController } from "./controllers/RenewalForm/CreateRenewalFormController";
+import { ListRenewalFormsController } from "./controllers/RenewalForm/ListRenewalFormsController";
+import { GetRenewalFormController } from "./controllers/RenewalForm/GetRenewalFormController";
+import { EditRenewalFormController } from "./controllers/RenewalForm/EditRenewalFormController";
+import { DeleteRenewalFormController } from "./controllers/RenewalForm/DeleteRenewalFormController";
+
+// SubUser Controllers
+import { ListSubUsersController } from "./controllers/SubUser/ListSubUsersController";
+import { ListAdminSubUsersController } from "./controllers/SubUser/ListAdminSubUsersController";
+import { CreateSubUserController } from "./controllers/SubUser/CreateSubUserController";
+import { EditSubUserController } from "./controllers/SubUser/EditSubUserController";
+import { EditOwnSubUserController } from "./controllers/SubUser/EditOwnSubUserController";
+import { DeleteSubUserController } from "./controllers/SubUser/DeleteSubUserController";
+
+// Activity Log Controllers
+import { CreateActivityLogController } from "./controllers/ActivityLog/CreateActivityLogController";
+import { ListActivityLogsController } from "./controllers/ActivityLog/ListActivityLogsController";
+
 const upload = multer(uploadConfig);
 const router = Router();
 
@@ -383,6 +416,10 @@ router.post(
   new ConvertPreliminaryToSurveyController().handle,
 );
 
+// Formulário de Renovação Público (Visualização e Edição via Link)
+router.get("/renewal-form/:id", new GetRenewalFormController().handle);
+router.put("/renewal-form/:id", new EditRenewalFormController().handle);
+
 // Diagnóstico SST Público
 router.get(
   "/public/sst-diagnostic/:id",
@@ -419,6 +456,16 @@ router.put(
   "/collaborator",
   upload.single("file"),
   new EditCollaboratorController().handle,
+);
+router.put(
+  "/attendant/me",
+  upload.single("file"),
+  new EditOwnAttendantController().handle,
+);
+router.put(
+  "/admin/me",
+  upload.single("file"),
+  new EditOwnAdminController().handle,
 );
 
 // Gestão de Empresas (Enterprise - Franqueado)
@@ -501,6 +548,34 @@ router.delete(
   new DeletePreliminaryCompanyController().handle,
 );
 
+// Formulários de Renovação (Franqueado & Admin)
+router.get("/renewal-forms", new ListRenewalFormsController().handle);
+router.post("/renewal-form", new CreateRenewalFormController().handle);
+router.delete("/renewal-form/:id", new DeleteRenewalFormController().handle);
+
+// Equipe / Subusuários da Matriz
+router.get("/sub-users", new ListSubUsersController().handle);
+router.post(
+  "/sub-user",
+  upload.single("file"),
+  new CreateSubUserController().handle,
+);
+router.put(
+  "/sub-user/me",
+  upload.single("file"),
+  new EditOwnSubUserController().handle,
+);
+router.put(
+  "/sub-user/:id",
+  upload.single("file"),
+  new EditSubUserController().handle,
+);
+router.delete("/sub-user/:id", new DeleteSubUserController().handle);
+
+// Registro de Atividades (Admin vê apenas Admins; Matriz vê apenas sua Equipe)
+router.get("/activity-logs", new ListActivityLogsController().handle);
+router.post("/activity-log", new CreateActivityLogController().handle);
+
 // Diagnóstico SST (Franqueado)
 router.post("/sst-diagnostic", new CreateSSTDiagnosticController().handle);
 router.post(
@@ -528,7 +603,45 @@ router.post(
 );
 router.delete("/company-image/:id", new DeleteImageCompanyController().handle);
 router.put("/sgg/company/:company_id", new SggCompanyController().handle);
+router.delete(
+  "/sgg/company/:company_id",
+  new UnlinkSggCompanyController().handle,
+);
 router.put("/sgg/sector/:sector_id", new SggSectorController().handle);
+router.delete(
+  "/sgg/sector/:sector_id",
+  new UnlinkSggSectorController().handle,
+);
+router.put("/sgg/employee/:employee_id", new SggEmployeeController().handle);
+router.delete(
+  "/sgg/employee/:employee_id",
+  new UnlinkSggEmployeeController().handle,
+);
+router.put("/sgg/risks/:sector_id", new SggRisksController().handle);
+router.delete(
+  "/sgg/risks/:sector_id",
+  new UnlinkSggRisksController().handle,
+);
+router.post(
+  "/company/:company_id/sector",
+  new CreateCompanySectorController().handle,
+);
+router.put(
+  "/company-sector/:sector_id",
+  new EditCompanySectorController().handle,
+);
+router.post(
+  "/company-sector/:sector_id/risk",
+  new CreateCompanyRiskController().handle,
+);
+router.put(
+  "/company-employee/:employee_id",
+  new EditCompanyEmployeeController().handle,
+);
+router.put(
+  "/company-employee/:employee_id/move-sector",
+  new MoveCompanyEmployeeSectorController().handle,
+);
 router.put("/risk-company/:risk_id", new EditRiskCompanyController().handle);
 router.delete("/employe/:employe_id", new DeleteEmployeController().handle);
 router.post("/sgg-company/:id", new IntegrationCompanyController().handle);
@@ -583,6 +696,10 @@ router.put("/contract/:id", new EditContractController().handle);
 router.put(
   "/end-negotiation-contract/:id",
   new EndNegotiationContractController().handle,
+);
+router.put(
+  "/reactivate-contract/:id",
+  new ReactivateContractController().handle,
 );
 router.delete("/contract/:id", new DeleteContractController().handle);
 
@@ -688,6 +805,15 @@ router.put(
   new EditAdminUserController().handle,
 );
 router.delete("/user/:id", new DeleteUserController().handle);
+router.get(
+  "/admin/user/:userId/sub-users",
+  new ListAdminSubUsersController().handle,
+);
+router.post(
+  "/admin/user/:userId/sub-user",
+  upload.single("file"),
+  new CreateSubUserController().handle,
+);
 router.get("/admin/users/ranking", new RankingUsersController().handle);
 
 // Gestão Admin de Usuários Matriz
