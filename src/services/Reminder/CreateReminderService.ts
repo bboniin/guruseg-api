@@ -1,12 +1,4 @@
 import prismaClient from "../../prisma";
-import {
-  REMINDER_INCLUDE,
-  normalizeReminderType,
-  normalizeTimeString,
-  parseBoolean,
-  parseDateOrNull,
-  resolveReminderActor,
-} from "./reminderHelpers";
 
 interface ReminderRequest {
   name: string;
@@ -43,31 +35,79 @@ class CreateReminderService {
     subUserId,
   }: ReminderRequest) {
     const trimmedName = String(name || "").trim();
-    const parsedDate = parseDateOrNull(date);
+    const parsedDate = date ? new Date(date) : null;
 
-    if (!trimmedName || !parsedDate) {
+    if (!trimmedName || !parsedDate || Number.isNaN(parsedDate.getTime())) {
       throw new Error("Preencha nome e data do lembrete para salvar");
     }
 
-    const normalizedType = normalizeReminderType(type);
-    const hasTime = parseBoolean(has_time);
-    const normalizedTime = hasTime ? normalizeTimeString(time) : null;
-    const normalizedEndTime = hasTime ? normalizeTimeString(end_time) : null;
+    const validTypes = ["task", "lead", "order", "document"];
+    const rawType = String(type || "task").trim().toLowerCase();
+    const normalizedType = validTypes.includes(rawType) ? rawType : "task";
+
+    const hasTime =
+      has_time === true ||
+      has_time === 1 ||
+      (typeof has_time === "string" &&
+        ["true", "1"].includes(has_time.trim().toLowerCase()));
+
+    const normalizeTime = (value: any): string | null => {
+      if (!value || typeof value !== "string") return null;
+      const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return null;
+      const hours = Number(match[1]);
+      const minutes = Number(match[2]);
+      if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+      return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    };
+
+    const normalizedTime = hasTime ? normalizeTime(time) : null;
+    const normalizedEndTime = hasTime ? normalizeTime(end_time) : null;
 
     if (hasTime && !normalizedTime) {
       throw new Error("Informe um horário válido no formato HH:mm");
     }
 
-    const actor = await resolveReminderActor(userId, isSubUser, subUserId);
+    let isAdmin = false;
+    let actorId: string | null = userId || null;
+    let actorName: string | null = null;
+    let actorRole: "admin" | "cliente" = "cliente";
+
+    if (isSubUser && subUserId) {
+      const subUser = await prismaClient.subUser.findUnique({
+        where: { id: subUserId },
+        select: { id: true, name: true },
+      });
+      actorId = subUser?.id || subUserId;
+      actorName = subUser?.name || null;
+    } else if (userId) {
+      const admin = await prismaClient.admin.findUnique({
+        where: { id: userId },
+        select: { id: true, name: true },
+      });
+      if (admin) {
+        isAdmin = true;
+        actorId = admin.id;
+        actorName = admin.name || "Administrador";
+        actorRole = "admin";
+      } else {
+        const user = await prismaClient.user.findUnique({
+          where: { id: userId },
+          select: { id: true, name: true },
+        });
+        actorId = user?.id || userId;
+        actorName = user?.name || null;
+      }
+    }
 
     const parsedOrderId =
       order_id !== undefined && order_id !== null && order_id !== ""
         ? Number(order_id)
         : null;
 
-    let ownerUserId = actor.isAdmin ? String(target_user_id || "").trim() : userId;
+    let ownerUserId = isAdmin ? String(target_user_id || "").trim() : userId;
 
-    if (actor.isAdmin && !ownerUserId && normalizedType === "lead" && lead_id) {
+    if (isAdmin && !ownerUserId && normalizedType === "lead" && lead_id) {
       const leadOwner = await prismaClient.lead.findUnique({
         where: { id: lead_id },
         select: { user_id: true },
@@ -78,7 +118,7 @@ class CreateReminderService {
     }
 
     if (
-      actor.isAdmin &&
+      isAdmin &&
       !ownerUserId &&
       normalizedType === "order" &&
       parsedOrderId &&
@@ -97,7 +137,7 @@ class CreateReminderService {
       throw new Error("Selecione o franqueado destinatário do lembrete");
     }
 
-    if (actor.isAdmin) {
+    if (isAdmin) {
       const targetUser = await prismaClient.user.findUnique({
         where: { id: ownerUserId },
         select: { id: true },
@@ -148,7 +188,10 @@ class CreateReminderService {
       resolvedOrderId = order.id;
     }
 
-    const parsedExpirationDate = parseDateOrNull(expiration_date);
+    const parsedExpirationDate =
+      expiration_date && !Number.isNaN(new Date(expiration_date).getTime())
+        ? new Date(expiration_date)
+        : null;
 
     const reminder = await prismaClient.reminder.create({
       data: {
@@ -163,12 +206,56 @@ class CreateReminderService {
         has_time: hasTime,
         time: normalizedTime,
         end_time: normalizedEndTime,
-        created_by_id: actor.actorId || null,
-        created_by_name: actor.actorName,
-        created_by_role: actor.actorRole,
+        created_by_id: actorId,
+        created_by_name: actorName,
+        created_by_role: actorRole,
         confirm: false,
       },
-      include: REMINDER_INCLUDE,
+      include: {
+        lead: {
+          include: {
+            contracts: true,
+            reminders: true,
+            user: {
+              select: { id: true, name: true, email: true, photo: true },
+            },
+            leadMaster: {
+              include: {
+                associate: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    phone_number: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        order: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            type: true,
+            delivery_date: true,
+            enterprise: {
+              select: { id: true, razao_social: true, nome_fantasia: true },
+            },
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone_number: true,
+            photo: true,
+            category: true,
+          },
+        },
+      },
     });
 
     return reminder;

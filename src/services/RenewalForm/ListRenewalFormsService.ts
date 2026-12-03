@@ -1,5 +1,4 @@
 import prismaClient from "../../prisma";
-import { serializeRenewalForm } from "./renewalFormHelpers";
 
 interface ListRenewalFormsRequest {
   authUserId: string;
@@ -67,8 +66,23 @@ class ListRenewalFormsService {
         }),
       ]);
 
+    const parseArray = (value: any): any[] => {
+      if (Array.isArray(value)) return value;
+      if (typeof value !== "string" || !value.trim()) return [];
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+
     return {
-      renewalForms: rows.map(serializeRenewalForm),
+      renewalForms: rows.map((record) => ({
+        ...record,
+        new_functions: parseArray(record.new_functions),
+        current_staff: parseArray(record.current_staff),
+      })),
       totalRenewalForms,
       infosRenewalForms: {
         totalPending,

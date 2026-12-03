@@ -1,9 +1,4 @@
 import prismaClient from "../../prisma";
-import {
-  toBool,
-  safeJsonParse,
-  serializeRenewalForm,
-} from "./renewalFormHelpers";
 
 interface EditRenewalFormRequest {
   id: string;
@@ -23,6 +18,27 @@ class EditRenewalFormService {
     if (!existing) {
       throw new Error("Formulário de renovação não encontrado.");
     }
+
+    const toBool = (value: any): boolean => {
+      if (typeof value === "boolean") return value;
+      if (typeof value === "number") return value === 1;
+      if (typeof value === "string") {
+        const norm = value.trim().toLowerCase();
+        return norm === "true" || norm === "1";
+      }
+      return false;
+    };
+
+    const parseArray = (value: any): any[] => {
+      if (Array.isArray(value)) return value;
+      if (typeof value !== "string" || !value.trim()) return [];
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
 
     const payloadKeys = Object.keys(payload || {});
     const isLinkingOrderOnly =
@@ -47,7 +63,11 @@ class EditRenewalFormService {
           order_id: payload.order_id ? Number(payload.order_id) : null,
         },
       });
-      return serializeRenewalForm(linked);
+      return {
+        ...linked,
+        new_functions: parseArray(linked.new_functions),
+        current_staff: parseArray(linked.current_staff),
+      };
     }
 
     const cnpj =
@@ -95,14 +115,14 @@ class EditRenewalFormService {
 
     const newFunctionsArray = hasNewFunction
       ? payload.new_functions !== undefined
-        ? safeJsonParse(payload.new_functions, [])
-        : safeJsonParse(existing.new_functions, [])
+        ? parseArray(payload.new_functions)
+        : parseArray(existing.new_functions)
       : [];
 
     const currentStaffArray =
       payload.current_staff !== undefined
-        ? safeJsonParse(payload.current_staff, [])
-        : safeJsonParse(existing.current_staff, []);
+        ? parseArray(payload.current_staff)
+        : parseArray(existing.current_staff);
 
     const totals = currentStaffArray.reduce(
       (acc: { total: number; male: number; female: number }, row: any) => {
@@ -187,7 +207,11 @@ class EditRenewalFormService {
       },
     });
 
-    return serializeRenewalForm(updated);
+    return {
+      ...updated,
+      new_functions: parseArray(updated.new_functions),
+      current_staff: parseArray(updated.current_staff),
+    };
   }
 }
 

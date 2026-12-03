@@ -1,7 +1,6 @@
 import { hash } from "bcryptjs";
 import prismaClient from "../../prisma";
 import S3Storage from "../../utils/S3Storage";
-import { attachPhotoUrl } from "./subUserHelpers";
 
 interface EditOwnSubUserRequest {
   subUserId: string;
@@ -43,7 +42,13 @@ class EditOwnSubUserService {
       data,
     });
 
-    return attachPhotoUrl(updated, s3Storage);
+    const response: any = { ...updated };
+    delete response.password;
+    response.photo_url = updated.photo
+      ? await s3Storage.getTemporaryUrl(updated.photo, 245)
+      : "";
+
+    return response;
   }
 }
 

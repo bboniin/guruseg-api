@@ -1,11 +1,5 @@
 import { endOfDay, startOfDay, addDays } from "date-fns";
 import prismaClient from "../../prisma";
-import {
-  REMINDER_INCLUDE,
-  parseBoolean,
-  parseDateOrNull,
-  resolveReminderActor,
-} from "./reminderHelpers";
 
 interface ReminderRequest {
   page: number;
@@ -41,15 +35,19 @@ class ListRemindersService {
     search,
     has_time,
     isSubUser,
-    subUserId,
   }: ReminderRequest) {
-    const actor = isAdminRoute
-      ? { isAdmin: true }
-      : await resolveReminderActor(userId, isSubUser, subUserId);
+    let isAdmin = Boolean(isAdminRoute);
+    if (!isAdmin && !isSubUser && userId) {
+      const admin = await prismaClient.admin.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
+      isAdmin = Boolean(admin);
+    }
 
     const andConditions: any[] = [];
 
-    if (actor.isAdmin) {
+    if (isAdmin) {
       if (target_user_id) {
         andConditions.push({ user_id: target_user_id });
       }
@@ -70,7 +68,7 @@ class ListRemindersService {
     }
 
     if (has_time === "true" || has_time === "false") {
-      andConditions.push({ has_time: parseBoolean(has_time) });
+      andConditions.push({ has_time: has_time === "true" });
     }
 
     const trimmedSearch = String(search || "").trim();
@@ -83,8 +81,14 @@ class ListRemindersService {
       });
     }
 
-    const parsedDateStart = parseDateOrNull(dateStart);
-    const parsedDateEnd = parseDateOrNull(dateEnd);
+    const parsedDateStart =
+      dateStart && !Number.isNaN(new Date(dateStart).getTime())
+        ? new Date(dateStart)
+        : null;
+    const parsedDateEnd =
+      dateEnd && !Number.isNaN(new Date(dateEnd).getTime())
+        ? new Date(dateEnd)
+        : null;
 
     if (parsedDateStart && parsedDateEnd) {
       andConditions.push({
@@ -161,7 +165,51 @@ class ListRemindersService {
         take: 30,
       }),
       orderBy: [{ date: "asc" }, { has_time: "asc" }, { time: "asc" }],
-      include: REMINDER_INCLUDE,
+      include: {
+        lead: {
+          include: {
+            contracts: true,
+            reminders: true,
+            user: {
+              select: { id: true, name: true, email: true, photo: true },
+            },
+            leadMaster: {
+              include: {
+                associate: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    phone_number: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        order: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            type: true,
+            delivery_date: true,
+            enterprise: {
+              select: { id: true, razao_social: true, nome_fantasia: true },
+            },
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone_number: true,
+            photo: true,
+            category: true,
+          },
+        },
+      },
     });
 
     return { reminders: listReminders, remindersTotal: listRemindersTotal };

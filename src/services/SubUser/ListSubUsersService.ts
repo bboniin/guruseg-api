@@ -1,6 +1,5 @@
 import prismaClient from "../../prisma";
 import S3Storage from "../../utils/S3Storage";
-import { attachPhotoUrl } from "./subUserHelpers";
 
 interface ListSubUsersRequest {
   masterUserId: string;
@@ -48,7 +47,14 @@ class ListSubUsersService {
 
     const s3Storage = new S3Storage();
     const subUsers = await Promise.all(
-      rows.map((item) => attachPhotoUrl(item, s3Storage)),
+      rows.map(async (item) => {
+        const copy: any = { ...item };
+        delete copy.password;
+        copy.photo_url = item.photo
+          ? await s3Storage.getTemporaryUrl(item.photo, 245)
+          : "";
+        return copy;
+      }),
     );
 
     return {

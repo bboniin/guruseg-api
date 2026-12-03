@@ -1,5 +1,4 @@
 import prismaClient from "../../prisma";
-import { serializeRenewalForm } from "./renewalFormHelpers";
 
 interface GetRenewalFormRequest {
   id: string;
@@ -19,7 +18,22 @@ class GetRenewalFormService {
       throw new Error("Formulário de renovação não encontrado.");
     }
 
-    return serializeRenewalForm(form);
+    const parseArray = (value: any): any[] => {
+      if (Array.isArray(value)) return value;
+      if (typeof value !== "string" || !value.trim()) return [];
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+
+    return {
+      ...form,
+      new_functions: parseArray(form.new_functions),
+      current_staff: parseArray(form.current_staff),
+    };
   }
 }
 

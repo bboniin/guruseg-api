@@ -1,12 +1,6 @@
 import { hash } from "bcryptjs";
 import prismaClient from "../../prisma";
 import S3Storage from "../../utils/S3Storage";
-import {
-  PERMISSION_KEYS,
-  toBool,
-  attachPhotoUrl,
-  assertEmailAvailable,
-} from "./subUserHelpers";
 
 interface EditSubUserRequest {
   id: string;
@@ -52,8 +46,56 @@ class EditSubUserService {
     }
 
     if (email !== existing.email) {
-      await assertEmailAvailable(email, existing.id);
+      const [user, subUser, admin, collaborator, attendant, associate] =
+        await Promise.all([
+          prismaClient.user.findFirst({ where: { email } }),
+          prismaClient.subUser.findFirst({ where: { email } }),
+          prismaClient.admin.findFirst({ where: { email } }),
+          prismaClient.collaborator.findFirst({ where: { email } }),
+          prismaClient.attendant.findFirst({ where: { email } }),
+          prismaClient.associate.findFirst({ where: { email } }),
+        ]);
+
+      if (
+        user ||
+        admin ||
+        collaborator ||
+        attendant ||
+        associate ||
+        (subUser && subUser.id !== existing.id)
+      ) {
+        throw new Error("Email já está sendo utilizado por outro usuário.");
+      }
     }
+
+    const toBool = (value: any, defaultVal = false): boolean => {
+      if (value === undefined || value === null) return defaultVal;
+      if (typeof value === "boolean") return value;
+      if (typeof value === "number") return value === 1;
+      if (typeof value === "string") {
+        const norm = value.trim().toLowerCase();
+        return norm === "true" || norm === "1";
+      }
+      return defaultVal;
+    };
+
+    const permissionKeys = [
+      "view_orders_enabled",
+      "create_order_enabled",
+      "financial_enabled",
+      "leads_enabled",
+      "crm_enabled",
+      "contracts_enabled",
+      "marketing_enabled",
+      "enterprises_enabled",
+      "esocial_enabled",
+      "diagnostics_enabled",
+      "forms_enabled",
+      "reminders_enabled",
+      "tickets_enabled",
+      "courses_enabled",
+      "credentials_enabled",
+    ];
 
     const data: any = {
       name,
@@ -65,7 +107,7 @@ class EditSubUserService {
           : existing.active,
     };
 
-    for (const key of PERMISSION_KEYS) {
+    for (const key of permissionKeys) {
       if (body?.[key] !== undefined) {
         data[key] = toBool(body[key], false);
       }
@@ -88,7 +130,13 @@ class EditSubUserService {
       data,
     });
 
-    return attachPhotoUrl(updated, s3Storage);
+    const response: any = { ...updated };
+    delete response.password;
+    response.photo_url = updated.photo
+      ? await s3Storage.getTemporaryUrl(updated.photo, 245)
+      : "";
+
+    return response;
   }
 }
 

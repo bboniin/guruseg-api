@@ -1,9 +1,4 @@
 import prismaClient from "../../prisma";
-import {
-  toBool,
-  safeJsonParse,
-  serializeRenewalForm,
-} from "./renewalFormHelpers";
 
 interface CreateRenewalFormRequest {
   payload: any;
@@ -40,6 +35,27 @@ class CreateRenewalFormService {
       }
     }
 
+    const toBool = (value: any): boolean => {
+      if (typeof value === "boolean") return value;
+      if (typeof value === "number") return value === 1;
+      if (typeof value === "string") {
+        const norm = value.trim().toLowerCase();
+        return norm === "true" || norm === "1";
+      }
+      return false;
+    };
+
+    const parseArray = (value: any): any[] => {
+      if (Array.isArray(value)) return value;
+      if (typeof value !== "string" || !value.trim()) return [];
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+
     const hasRegistrationChanges = toBool(payload.has_registration_changes);
     const hasStaffChanges = toBool(payload.has_staff_changes);
     const hasNewFunction = hasStaffChanges && toBool(payload.has_new_function);
@@ -50,9 +66,9 @@ class CreateRenewalFormService {
       hasStaffChanges && toBool(payload.has_excluded_sector);
 
     const newFunctionsArray = hasNewFunction
-      ? safeJsonParse(payload.new_functions, [])
+      ? parseArray(payload.new_functions)
       : [];
-    const currentStaffArray = safeJsonParse(payload.current_staff, []);
+    const currentStaffArray = parseArray(payload.current_staff);
 
     const totals = currentStaffArray.reduce(
       (acc: { total: number; male: number; female: number }, row: any) => {
@@ -115,7 +131,11 @@ class CreateRenewalFormService {
       },
     });
 
-    return serializeRenewalForm(created);
+    return {
+      ...created,
+      new_functions: parseArray(created.new_functions),
+      current_staff: parseArray(created.current_staff),
+    };
   }
 }
 
