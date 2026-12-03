@@ -760,6 +760,14 @@ model Reminder {
   confirm             Boolean
   date                DateTime? 
   expiration_date     DateTime? 
+  has_time            Boolean     @default(false)
+  time                String?
+  end_time            String?
+  created_by_id       String?
+  created_by_name     String?
+  created_by_role     String?     @default("cliente")
+  create_at           DateTime?   @default(now())
+  update_at           DateTime?   @updatedAt
 
   lead_id             String?
   lead                Lead?       @relation(fields: [lead_id], references: [id], onDelete: Cascade)

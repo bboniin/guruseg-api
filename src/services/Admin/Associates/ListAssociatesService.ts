@@ -43,11 +43,17 @@ class ListAssociatesService {
       );
       return { associates: associatesResponse };
     }
-    if (filter) {
-      filterSearch["name"] = {
-        contains: filter,
-        mode: "insensitive",
-      };
+    const trimmedFilter = String(filter || "").trim();
+    if (trimmedFilter) {
+      filterSearch["OR"] = [
+        { name: { contains: trimmedFilter, mode: "insensitive" } },
+        { email: { contains: trimmedFilter, mode: "insensitive" } },
+        { accounting_name: { contains: trimmedFilter, mode: "insensitive" } },
+        { phone_number: { contains: trimmedFilter, mode: "insensitive" } },
+        { cpf: { contains: trimmedFilter, mode: "insensitive" } },
+        { cnpj: { contains: trimmedFilter, mode: "insensitive" } },
+        { city: { contains: trimmedFilter, mode: "insensitive" } },
+      ];
     }
 
     const associatesTotal = await prismaClient.associate.count({

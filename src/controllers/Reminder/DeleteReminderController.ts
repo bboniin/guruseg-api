@@ -12,6 +12,8 @@ class DeleteReminderController {
     const reminder = await deleteReminderService.execute({
       id,
       userId,
+      isSubUser: req.isSubUser,
+      subUserId: req.subUserId,
     });
 
     return res.json(reminder);

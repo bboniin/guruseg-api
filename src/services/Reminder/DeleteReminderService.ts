@@ -1,17 +1,24 @@
 import prismaClient from "../../prisma";
+import { resolveReminderActor } from "./reminderHelpers";
 
 interface ReminderRequest {
   id: string;
   userId: string;
+  isSubUser?: boolean;
+  subUserId?: string;
 }
 
 class DeleteReminderService {
-  async execute({ id, userId }: ReminderRequest) {
+  async execute({ id, userId, isSubUser, subUserId }: ReminderRequest) {
+    const actor = await resolveReminderActor(userId, isSubUser, subUserId);
+
     const reminder = await prismaClient.reminder.findFirst({
-      where: {
-        id: id,
-        user_id: userId,
-      },
+      where: actor.isAdmin
+        ? { id }
+        : {
+            id,
+            user_id: userId,
+          },
     });
 
     if (!reminder) {
@@ -20,11 +27,11 @@ class DeleteReminderService {
 
     await prismaClient.reminder.delete({
       where: {
-        id: id,
+        id,
       },
     });
 
-    return "Deletado com sucesso";
+    return { message: "Deletado com sucesso", id };
   }
 }
 

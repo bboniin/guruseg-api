@@ -223,6 +223,7 @@ import { DeleteContractController } from "./controllers/Contract/DeleteCredentia
 // Reminder Controllers
 import { CreateReminderController } from "./controllers/Reminder/CreateReminderController";
 import { ListRemindersController } from "./controllers/Reminder/ListRemindersController";
+import { ListAdminRemindersController } from "./controllers/Reminder/ListAdminRemindersController";
 import { EditReminderController } from "./controllers/Reminder/EditReminderController";
 import { DeleteReminderController } from "./controllers/Reminder/DeleteReminderController";
 import { ConfirmReminderController } from "./controllers/Reminder/ConfirmReminderController";
@@ -307,6 +308,7 @@ import { ListTicketsOpenController } from "./controllers/Tickets/ListTicketsOpen
 
 // Resume Controllers
 import { GetAdminResumeController } from "./controllers/Resume/GetAdminResumeController";
+import { GetAdminReportSummaryController } from "./controllers/Admin/GetAdminReportSummaryController";
 import { GetUserResumeController } from "./controllers/Resume/GetUserResumeController";
 import { GetCollaboratorResumeController } from "./controllers/Resume/GetCollaboratorResumeController";
 import { ListEsocialController } from "./controllers/Enterprise/ListEsocialController";
@@ -795,6 +797,10 @@ router.use(isAdmin);
 
 // Dashboard / Resume Admin
 router.post("/admin/resume", new GetAdminResumeController().handle);
+router.get(
+  "/admin/reports/summary",
+  new GetAdminReportSummaryController().handle,
+);
 
 // Gestão Admin de Usuários (Franqueados / Clientes)
 router.get("/user/:id", new GetUserAdminController().handle);
@@ -1018,5 +1024,15 @@ router.delete("/statement/:id", new DeleteStatementController().handle);
 
 // Gestão Admin de Tickets
 router.get("/admin/tickets", new ListAdminTicketsController().handle);
+
+// Gestão Admin de Agenda / Lembretes
+router.get("/admin/reminders", new ListAdminRemindersController().handle);
+router.post("/admin/reminder", new CreateReminderController().handle);
+router.put("/admin/reminder/:id", new EditReminderController().handle);
+router.put(
+  "/admin/confirm-reminder/:id",
+  new ConfirmReminderController().handle,
+);
+router.delete("/admin/reminder/:id", new DeleteReminderController().handle);
 
 export { router };

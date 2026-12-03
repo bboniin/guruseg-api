@@ -11,6 +11,10 @@ class CreateReminderController {
       type,
       order_id,
       lead_id,
+      has_time,
+      time,
+      end_time,
+      user_id,
     } = req.body;
 
     const userId = req.userId;
@@ -23,9 +27,15 @@ class CreateReminderController {
       date,
       lead_id,
       userId,
+      target_user_id: user_id,
       expiration_date,
       type,
       order_id,
+      has_time,
+      time,
+      end_time,
+      isSubUser: req.isSubUser,
+      subUserId: req.subUserId,
     });
 
     return res.json(reminder);
