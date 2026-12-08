@@ -8,11 +8,10 @@ interface ContractrRequest {
   consultant: string;
   phone_number: string;
   banking: string;
-  risk: number;
   lifes: number;
   life_value: number;
-  initial_value: number;
-  value_monthly: number;
+  initial_value?: number | null;
+  value_monthly?: number | null;
   discount: number;
   service_name: string;
   service_value: number;
@@ -31,7 +30,6 @@ class EditContractService {
     value_monthly,
     services_gestao,
     services,
-    risk,
     lifes,
     name,
     company,
@@ -70,14 +68,38 @@ class EditContractService {
       throw new Error("Preencha as informações básicas do contrato");
     }
 
-    if (
-      services.length == 0 &&
-      (!risk || !lifes || !life_value || !initial_value)
-    ) {
+    const servicesList = Array.isArray(services) ? services : [];
+    const parsedLifes = Number(lifes) || 0;
+    const parsedLifeValue = Number(life_value) || 0;
+    const parsedInitialValue = Number(initial_value) || 0;
+    const parsedDiscount = Number(discount) || 0;
+    const parsedServiceValue = Number(service_value) || 0;
+    const trimmedServiceName = service_name ? String(service_name).trim() : "";
+    const hasExtraService = Boolean(
+      trimmedServiceName && parsedServiceValue > 0,
+    );
+    const hasPartialExtraService =
+      (!trimmedServiceName && parsedServiceValue > 0) ||
+      (Boolean(trimmedServiceName) && parsedServiceValue <= 0);
+    const parsedValueMonthly =
+      value_monthly !== null &&
+      value_monthly !== undefined &&
+      String(value_monthly).trim() !== ""
+        ? Number(value_monthly) || 0
+        : null;
+    const hasGestaoMensal = parsedLifes > 0 && parsedLifeValue > 0;
+
+    if (hasPartialExtraService) {
+      throw new Error(
+        "Adicionando serviço extra, é obrigatório preencher nome e valor.",
+      );
+    }
+
+    if (servicesList.length == 0 && !hasExtraService && !hasGestaoMensal) {
       throw new Error("Preencha pelo menos um serviço ou a Gestão Mensal");
     }
 
-    let editContract = {
+    let editContract: any = {
       user_id: userId,
       name,
       company,
@@ -89,28 +111,32 @@ class EditContractService {
         contractGet.status == "negociacao" ? "aguardando" : contractGet.status,
     };
 
-    if (risk && lifes && life_value && initial_value) {
-      editContract["risk"] = risk;
-      editContract["lifes"] = lifes;
-      editContract["life_value"] = life_value;
-      editContract["initial_value"] = initial_value;
-      editContract["services_gestao"] = services_gestao;
-      editContract["value_monthly"] = value_monthly || 0;
+    if (hasGestaoMensal) {
+      editContract["lifes"] = Math.trunc(parsedLifes);
+      editContract["life_value"] = parsedLifeValue;
+      editContract["initial_value"] = parsedInitialValue;
+      editContract["services_gestao"] = services_gestao || "";
+      editContract["value_monthly"] = parsedValueMonthly;
+    } else {
+      editContract["lifes"] = 0;
+      editContract["life_value"] = 0;
+      editContract["initial_value"] = 0;
+      editContract["services_gestao"] = "";
+      editContract["value_monthly"] = null;
     }
 
-    if (services.length != 0) {
-      editContract["discount"] = discount;
-      if (
-        (!service_name && service_value) ||
-        (service_name && !service_value)
-      ) {
-        throw new Error(
-          "Adicionando serviço extra, é obrigatório preencher nome e valor.",
-        );
-      }
-      editContract["service_name"] = service_name;
-      editContract["service_value"] = service_value;
-      editContract["service_description"] = service_description;
+    if (servicesList.length != 0 || hasExtraService) {
+      editContract["discount"] = Math.trunc(parsedDiscount);
+      editContract["service_name"] = hasExtraService ? trimmedServiceName : "";
+      editContract["service_value"] = hasExtraService ? parsedServiceValue : 0;
+      editContract["service_description"] = hasExtraService
+        ? service_description || ""
+        : "";
+    } else {
+      editContract["discount"] = 0;
+      editContract["service_name"] = "";
+      editContract["service_value"] = 0;
+      editContract["service_description"] = "";
     }
 
     const contract = await prismaClient.contract.update({
@@ -124,7 +150,7 @@ class EditContractService {
     });
 
     const arraysDelete = contract.services.filter(
-      (item) => !services.some((data) => item.id === data["id"]),
+      (item) => !servicesList.some((data) => item.id === data["id"]),
     );
 
     await Promise.all(
@@ -140,9 +166,9 @@ class EditContractService {
 
     contract["services"] = [];
 
-    if (services.length != 0) {
+    if (servicesList.length != 0) {
       await Promise.all(
-        services.map(async (data) => {
+        servicesList.map(async (data) => {
           if (data["id"]) {
             const itemcontract = await prismaClient.contractServices.update({
               where: {

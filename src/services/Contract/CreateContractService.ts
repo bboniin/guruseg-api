@@ -8,11 +8,10 @@ interface ContractrRequest {
   consultant: string;
   phone_number: string;
   banking: string;
-  risk: number;
   lifes: number;
   life_value: number;
-  initial_value: number;
-  value_monthly: number;
+  initial_value?: number | null;
+  value_monthly?: number | null;
   discount: number;
   lead_id: string;
   service_name: string;
@@ -33,7 +32,6 @@ class CreateContractService {
     value_monthly,
     services_gestao,
     services,
-    risk,
     lifes,
     name,
     company,
@@ -57,14 +55,38 @@ class CreateContractService {
       throw new Error("Preencha as informações básicas do contrato");
     }
 
-    if (
-      services.length == 0 &&
-      (!risk || !lifes || !life_value || !initial_value)
-    ) {
+    const servicesList = Array.isArray(services) ? services : [];
+    const parsedLifes = Number(lifes) || 0;
+    const parsedLifeValue = Number(life_value) || 0;
+    const parsedInitialValue = Number(initial_value) || 0;
+    const parsedDiscount = Number(discount) || 0;
+    const parsedServiceValue = Number(service_value) || 0;
+    const trimmedServiceName = service_name ? String(service_name).trim() : "";
+    const hasExtraService = Boolean(
+      trimmedServiceName && parsedServiceValue > 0,
+    );
+    const hasPartialExtraService =
+      (!trimmedServiceName && parsedServiceValue > 0) ||
+      (Boolean(trimmedServiceName) && parsedServiceValue <= 0);
+    const parsedValueMonthly =
+      value_monthly !== null &&
+      value_monthly !== undefined &&
+      String(value_monthly).trim() !== ""
+        ? Number(value_monthly) || 0
+        : null;
+    const hasGestaoMensal = parsedLifes > 0 && parsedLifeValue > 0;
+
+    if (hasPartialExtraService) {
+      throw new Error(
+        "Adicionando serviço extra, é obrigatório preencher nome e valor.",
+      );
+    }
+
+    if (servicesList.length == 0 && !hasExtraService && !hasGestaoMensal) {
       throw new Error("Preencha pelo menos um serviço ou a Gestão Mensal");
     }
 
-    let newContract = {
+    let newContract: any = {
       user_id: userId,
       name,
       company,
@@ -77,28 +99,27 @@ class CreateContractService {
       status: "aguardando",
     };
 
-    if (risk && lifes && life_value && initial_value) {
-      newContract["risk"] = risk;
-      newContract["lifes"] = lifes;
-      newContract["life_value"] = life_value;
-      newContract["initial_value"] = initial_value;
-      newContract["services_gestao"] = services_gestao;
-      newContract["value_monthly"] = value_monthly;
+    if (hasGestaoMensal) {
+      newContract["lifes"] = Math.trunc(parsedLifes);
+      newContract["life_value"] = parsedLifeValue;
+      newContract["initial_value"] = parsedInitialValue;
+      newContract["services_gestao"] = services_gestao || "";
+      newContract["value_monthly"] = parsedValueMonthly;
+    } else {
+      newContract["lifes"] = 0;
+      newContract["life_value"] = 0;
+      newContract["initial_value"] = 0;
+      newContract["services_gestao"] = "";
+      newContract["value_monthly"] = null;
     }
 
-    if (services.length != 0) {
-      newContract["discount"] = discount;
-      if (
-        (!service_name && service_value) ||
-        (service_name && !service_value)
-      ) {
-        throw new Error(
-          "Adicionando serviço extra, é obrigatório preencher nome e valor.",
-        );
-      }
-      newContract["service_name"] = service_name;
-      newContract["service_value"] = service_value;
-      newContract["service_description"] = service_description;
+    if (servicesList.length != 0 || hasExtraService) {
+      newContract["discount"] = Math.trunc(parsedDiscount);
+      newContract["service_name"] = hasExtraService ? trimmedServiceName : "";
+      newContract["service_value"] = hasExtraService ? parsedServiceValue : 0;
+      newContract["service_description"] = hasExtraService
+        ? service_description || ""
+        : "";
     }
 
     const contract = await prismaClient.contract.create({
@@ -107,9 +128,9 @@ class CreateContractService {
 
     contract["services"] = [];
 
-    if (services.length != 0) {
+    if (servicesList.length != 0) {
       await Promise.all(
-        services.map(async (data) => {
+        servicesList.map(async (data) => {
           const itemcontract = await prismaClient.contractServices.create({
             data: {
               amount: parseInt(data["amount"]),

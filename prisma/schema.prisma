@@ -591,12 +591,11 @@ model Contract {
   is_crm              Boolean   @default(false)
   services_gestao     String?   @default("")
   status              String    @default("aguardando")
-  risk                Int?
   lifes               Int?
   discount            Int?
   initial_value       Float?    @default(0)
   life_value          Float?    @default(0)
-  value_monthly       Float?    @default(57)
+  value_monthly       Float?
   service_name        String?
   service_value       Float?
   service_description String?
