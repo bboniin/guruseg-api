@@ -11,7 +11,7 @@ interface ContractrRequest {
   lifes: number;
   life_value: number;
   initial_value?: number | null;
-  value_monthly?: number | null;
+  min_value_monthly?: number | null;
   discount: number;
   service_name: string;
   service_value: number;
@@ -27,7 +27,7 @@ class EditContractService {
     life_value,
     contract_id,
     initial_value,
-    value_monthly,
+    min_value_monthly,
     services_gestao,
     services,
     lifes,
@@ -81,12 +81,19 @@ class EditContractService {
     const hasPartialExtraService =
       (!trimmedServiceName && parsedServiceValue > 0) ||
       (Boolean(trimmedServiceName) && parsedServiceValue <= 0);
-    const parsedValueMonthly =
-      value_monthly !== null &&
-      value_monthly !== undefined &&
-      String(value_monthly).trim() !== ""
-        ? Number(value_monthly) || 0
-        : null;
+    const parseNumeric = (val: any) => {
+      if (val === null || val === undefined || val === "") return 0;
+      if (typeof val === "number") return isNaN(val) ? 0 : val;
+      const str = String(val).trim();
+      if (!str) return 0;
+      const normalized =
+        str.includes(",") && str.includes(".")
+          ? str.replace(/\./g, "").replace(",", ".")
+          : str.replace(",", ".");
+      const parsed = parseFloat(normalized);
+      return isNaN(parsed) ? 0 : parsed;
+    };
+    const parsedMinValueMonthly = Math.max(0, parseNumeric(min_value_monthly));
     const hasGestaoMensal = parsedLifes > 0 && parsedLifeValue > 0;
 
     if (hasPartialExtraService) {
@@ -116,13 +123,13 @@ class EditContractService {
       editContract["life_value"] = parsedLifeValue;
       editContract["initial_value"] = parsedInitialValue;
       editContract["services_gestao"] = services_gestao || "";
-      editContract["value_monthly"] = parsedValueMonthly;
+      editContract["min_value_monthly"] = parsedMinValueMonthly;
     } else {
       editContract["lifes"] = 0;
       editContract["life_value"] = 0;
       editContract["initial_value"] = 0;
       editContract["services_gestao"] = "";
-      editContract["value_monthly"] = null;
+      editContract["min_value_monthly"] = 0;
     }
 
     if (servicesList.length != 0 || hasExtraService) {

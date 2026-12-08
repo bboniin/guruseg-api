@@ -595,7 +595,8 @@ model Contract {
   discount            Int?
   initial_value       Float?    @default(0)
   life_value          Float?    @default(0)
-  value_monthly       Float?
+  value_monthly       Float?    @default(0)
+  min_value_monthly   Float?    @default(0)
   service_name        String?
   service_value       Float?
   service_description String?
